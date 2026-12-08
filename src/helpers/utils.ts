@@ -9,7 +9,7 @@ import axios from "axios";
 import { BaseContext, CommandClass, Cli } from "clipanion";
 import deepExtend from "deep-extend";
 import * as glob from "glob";
-import { ProxyAgent } from "proxy-agent";
+import type { Agent } from "http";
 
 export const DEFAULT_CONFIG_PATHS = ["flashcat-cli.json"];
 
@@ -153,7 +153,7 @@ export interface RequestOptions {
 
 export const getRequestBuilder = (options: RequestOptions) => {
   const { apiKey, appKey, baseUrl, overrideUrl, proxyOpts } = options;
-  const overrideArgs = (args: AxiosRequestConfig) => {
+  const overrideArgs = async (args: AxiosRequestConfig) => {
     const newArguments = {
       ...args,
       headers: {
@@ -167,7 +167,7 @@ export const getRequestBuilder = (options: RequestOptions) => {
       newArguments.url = overrideUrl;
     }
 
-    const proxyAgent = getProxyAgent(proxyOpts);
+    const proxyAgent = await getProxyAgent(proxyOpts);
     if (proxyAgent) {
       newArguments.httpAgent = proxyAgent;
       newArguments.httpsAgent = proxyAgent;
@@ -189,25 +189,32 @@ export const getRequestBuilder = (options: RequestOptions) => {
     proxy: false,
   };
 
-  return (args: AxiosRequestConfig) =>
-    axios.create(baseConfiguration)(overrideArgs(args));
+  return async (args: AxiosRequestConfig) =>
+    axios.create(baseConfiguration)(await overrideArgs(args));
 };
 
-const proxyAgentCache = new Map<string, ProxyAgent>();
+// Agent creation is cached while in flight, so concurrent calls share one agent.
+const proxyAgentCache = new Map<string, Promise<Agent>>();
 
-export const getProxyAgent = (proxyOpts?: ProxyConfiguration): ProxyAgent => {
+export const getProxyAgent = (
+  proxyOpts?: ProxyConfiguration
+): Promise<Agent> => {
   const proxyUrlFromConfiguration = getProxyUrl(proxyOpts);
 
   let proxyAgent = proxyAgentCache.get(proxyUrlFromConfiguration);
   if (!proxyAgent) {
     proxyAgent = createProxyAgentForUrl(proxyUrlFromConfiguration);
     proxyAgentCache.set(proxyUrlFromConfiguration, proxyAgent);
+    proxyAgent.catch(() => proxyAgentCache.delete(proxyUrlFromConfiguration));
   }
 
   return proxyAgent;
 };
 
-const createProxyAgentForUrl = (proxyUrl: string) => {
+const createProxyAgentForUrl = async (proxyUrl: string): Promise<Agent> => {
+  // `proxy-agent` is ESM-only, so this CommonJS package must import it dynamically.
+  const { ProxyAgent } = await import("proxy-agent");
+
   if (!proxyUrl) {
     // Let the default proxy agent discover environment variables.
     return new ProxyAgent();

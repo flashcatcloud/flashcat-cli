@@ -7,7 +7,7 @@
     "flashcat-cli": "./dist/cli.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "files": [
     "dist/**/*",
@@ -36,8 +36,8 @@
     "launch:debug": "node -r ts-node/register/transpile-only --inspect-brk src/cli.ts",
     "lint": "yarn eslint",
     "prepack": "yarn build && node ./bin/make-it-executable.js && rimraf 'dist/**/__tests__'",
-    "test": "jest --colors",
-    "test:debug": "node --inspect-brk node_modules/jest/bin/jest --runInBand",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --colors",
+    "test:debug": "node --experimental-vm-modules --inspect-brk node_modules/jest/bin/jest.js --runInBand",
     "eslint": "eslint --quiet 'src/**/*.ts'",
     "typecheck": "tsc --noEmit",
     "watch": "tsc -w"
@@ -61,7 +61,7 @@
     "js-yaml": "3.15.2",
     "jszip": "^3.10.1",
     "ora": "5.4.1",
-    "proxy-agent": "^6.4.0",
+    "proxy-agent": "^8.0.3",
     "semver": "^7.5.3",
     "simple-git": "4.0.2",
     "terminal-link": "2.1.1",
