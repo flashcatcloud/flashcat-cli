@@ -2,6 +2,7 @@ import {URL} from 'url'
 
 import * as simpleGit from 'simple-git'
 
+import {DEFAULT_GIT_OPTIONS} from '../../helpers/git/default-options'
 import {gitRemote} from '../../helpers/git/get-git-data'
 
 import {CommitInfo} from './interfaces'
@@ -9,8 +10,8 @@ import {CommitInfo} from './interfaces'
 // Returns a configured SimpleGit.
 export const newSimpleGit = async (): Promise<simpleGit.SimpleGit> => {
   const options = {
+    ...DEFAULT_GIT_OPTIONS,
     baseDir: process.cwd(),
-    binary: 'git',
     maxConcurrentProcesses: 1,
   }
   // Attempt to set the baseDir to the root of the repository so the 'git ls-files' command
