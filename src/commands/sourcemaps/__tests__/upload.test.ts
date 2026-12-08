@@ -14,7 +14,7 @@ describe('upload', () => {
       command['minifiedPathPrefix'] = 'http://flashcat.com/js'
       expect(command['getMinifiedURLAndRelativePath']('/js/sourcemaps/common.min.js.map')).toStrictEqual([
         'http://flashcat.com/js/common.min.js.map',
-        '/common.min.js.map',
+        'common.min.js.map',
       ])
     })
   })
@@ -26,7 +26,7 @@ describe('upload', () => {
       command['minifiedPathPrefix'] = '//flashcat.com/js'
       expect(command['getMinifiedURLAndRelativePath']('/js/sourcemaps/common.min.js.map')).toStrictEqual([
         '//flashcat.com/js/common.min.js.map',
-        '/common.min.js.map',
+        'common.min.js.map',
       ])
     })
   })
@@ -38,7 +38,7 @@ describe('upload', () => {
       command['minifiedPathPrefix'] = '/js'
       expect(command['getMinifiedURLAndRelativePath']('/js/sourcemaps/common.min.js.map')).toStrictEqual([
         '/js/common.min.js.map',
-        '/common.min.js.map',
+        'common.min.js.map',
       ])
     })
   })
@@ -50,7 +50,7 @@ describe('upload', () => {
       command['minifiedPathPrefix'] = '/dist'
       expect(command['getMinifiedURLAndRelativePath']('dist\\js\\common.min.js')).toStrictEqual([
         '/dist/js/common.min.js',
-        '/js/common.min.js',
+        'js/common.min.js',
       ])
     })
   })
@@ -62,7 +62,29 @@ describe('upload', () => {
       command['minifiedPathPrefix'] = '\\dist'
       expect(command['getMinifiedURLAndRelativePath']('dist\\js\\common.min.js')).toStrictEqual([
         '/dist/js/common.min.js',
-        '/js/common.min.js',
+        'js/common.min.js',
+      ])
+    })
+  })
+
+  describe('getMinifiedURL: basePath is the current directory', () => {
+    test('should keep dots in file names', () => {
+      const command = new UploadCommand()
+      command['basePath'] = '.'
+      command['minifiedPathPrefix'] = '/dist/app/'
+      expect(command['getMinifiedURLAndRelativePath']('main.bundle.js')).toStrictEqual([
+        '/dist/app/main.bundle.js',
+        'main.bundle.js',
+      ])
+    })
+
+    test('should keep dots in nested file names', () => {
+      const command = new UploadCommand()
+      command['basePath'] = '.'
+      command['minifiedPathPrefix'] = '/dist/app/'
+      expect(command['getMinifiedURLAndRelativePath']('subdir/component.module.js')).toStrictEqual([
+        '/dist/app/subdir/component.module.js',
+        'subdir/component.module.js',
       ])
     })
   })

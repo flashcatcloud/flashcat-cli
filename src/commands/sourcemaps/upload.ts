@@ -177,7 +177,7 @@ export class UploadCommand extends Command {
   private getMinifiedURLAndRelativePath(minifiedFilePath: string): [string, string] {
     const normalizedMinifiedFilePath = minifiedFilePath.replace(/\\/g, '/')
     const normalizedBasePath = this.basePath.replace(/\\/g, '/')
-    const relativePath = normalizedMinifiedFilePath.replace(normalizedBasePath, '')
+    const relativePath = path.posix.relative(normalizedBasePath, normalizedMinifiedFilePath)
 
     return [buildPath(this.getNormalizedMinifiedPathPrefix(), relativePath), relativePath]
   }
