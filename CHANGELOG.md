@@ -16,6 +16,13 @@
 
 ---
 
+## v0.5.0
+
+- 💥 Node.js 18 is no longer supported: the CLI now requires Node.js 20 or later
+- 🐛 `sourcemaps upload .` no longer drops the first dot of file names (`main.bundle.js` was uploaded as `mainbundle.js`), so errors now match their sourcemaps when the base path is `.`
+- 💥 Git commands now inherit only `GIT_DIR` and `GIT_WORK_TREE` from the environment. Other `GIT_*` variables (e.g. `GIT_SSH_COMMAND`) are ignored, which can only affect the best-effort unshallow fetch of `git-metadata upload` (it logs a warning on failure)
+- 🐛 Security: upgrade `simple-git` to 4.0.2 (critical), `proxy-agent` to 8.0.3 (drops the vulnerable `basic-ftp` 5), and `js-yaml` to 3.15.2. `npm audit` on a project that installs the CLI no longer reports critical or high findings
+
 ## v0.4.2
 
 - 🐛 `dsyms upload` no longer skips dSYM bundles that contain several thin object files (e.g. `MyApp` + `MyApp.debug.dylib` from Xcode debug builds): single-slice object files are copied as is instead of being passed to `lipo -thin`, which rejects thin input
