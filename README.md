@@ -35,6 +35,42 @@ flashcat-cli sourcemaps upload <filepath> --service <service> --minified-path-pr
 - `--release-version`：版本号  
   Version
 
+### Android 符号上传 | Android Symbols Upload
+
+无需运行 Gradle，可在打包机以外的机器上执行。  
+Runs without Gradle, so the machine that uploads does not have to be the one that built the app.
+
+```bash
+flashcat-cli android-symbols upload --mapping ./mapping.txt --ndk ./obj --apk ./app-release.apk --service <service> --release-version <version>
+```
+
+- `--mapping`：ProGuard/R8 的 `mapping.txt`  
+  The ProGuard/R8 `mapping.txt`
+- `--ndk`：未剥离符号的 `.so` 所在目录；`--mapping` 与 `--ndk` 至少传一个  
+  Directory of unstripped `.so` files. Pass `--mapping`, `--ndk` or both
+- `--apk`：同一次构建产出的 APK 或 AAB，用于读取构建 ID；也可以用 `--build-id` 直接传入  
+  The APK or AAB from the same build, to read the build ID from. Alternatively pass the ID with `--build-id`
+
+构建 ID 由 Flashcat Gradle 插件在打包时写入，每次构建都不同。未使用该插件打包的应用按服务名和版本号匹配，同一版本以最后一次上传为准。  
+The Flashcat Gradle plugin writes a new build ID into the app on every build. Apps built without the plugin are matched on service and version, and the latest upload for a version is used.
+
+### HarmonyOS 符号上传 | HarmonyOS Symbols Upload
+
+无需运行 hvigor，可在打包机以外的机器上执行。每个模块执行一次。  
+Runs without hvigor, so the machine that uploads does not have to be the one that built the app. Run it once per module.
+
+```bash
+flashcat-cli harmony-symbols upload ./entry/build/default --service <service> --release-version <version>
+```
+
+目录可以是模块的构建目录，也可以是存放 `sourceMaps.map`、`nameCache.json`（混淆构建）和未剥离符号的 `.so` 的任意目录。  
+The directory is a module's build directory, or any directory holding its `sourceMaps.map`, `nameCache.json` (obfuscated builds) and unstripped `.so` files.
+
+### 私有化部署 | Self-hosted Deployments
+
+设置 `FLASHCAT_SOURCEMAP_INTAKE_URL` 为上传地址（协议 + 域名，不带路径），对所有上传命令生效。  
+Set `FLASHCAT_SOURCEMAP_INTAKE_URL` to your upload address (scheme and host, no path). It applies to every upload command.
+
 ---
 
 ## 功能特性 | Features
