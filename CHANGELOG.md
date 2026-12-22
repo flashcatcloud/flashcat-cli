@@ -16,6 +16,11 @@
 
 ---
 
+## v0.6.0
+
+- ✨ New `android-symbols upload` command: uploads ProGuard/R8 mapping files and NDK symbols without running Gradle, so the upload can run on a different machine from the one that built the app. The build ID is read from the APK or AAB of the same build (`--apk`), or passed with `--build-id`
+- ✨ New `harmony-symbols upload` command: uploads the ArkTS `sourceMaps.map`, `nameCache.json` and unstripped native libraries of a HarmonyOS module without running hvigor, from the module's build directory or from a directory of copied files
+
 ## v0.5.0
 
 - 💥 Node.js 18 is no longer supported: the CLI now requires Node.js 20 or later
