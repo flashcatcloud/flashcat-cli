@@ -37,7 +37,7 @@ export const findFiles = (basePath: string, pattern: string): string[] => {
  */
 export const collectNativeSymbols = (basePath: string, onSkip: (message: string) => void): NativeSymbolFile[] => {
   const found = new Map<string, NativeSymbolFile>()
-  const stripped = new Map<string, string>()
+  const stripped: {buildId?: string; key: string; path: string}[] = []
 
   for (const file of findFiles(basePath, '**/*.so')) {
     if (!fs.existsSync(file)) {
@@ -56,7 +56,7 @@ export const collectNativeSymbols = (basePath: string, onSkip: (message: string)
     const libName = path.basename(file)
     const key = `${info.arch}/${libName}`
     if (!info.hasSymbols) {
-      stripped.set(key, file)
+      stripped.push({buildId: info.buildId, key, path: file})
       continue
     }
     if (!info.buildId) {
@@ -66,25 +66,31 @@ export const collectNativeSymbols = (basePath: string, onSkip: (message: string)
 
     const existing = found.get(key)
     if (existing && existing.buildId !== info.buildId) {
-      // Symbols are stored per arch and library name, so the second upload would silently
-      // replace the first and crashes would be resolved against the wrong build.
-      throw new InvalidConfigurationError(
-        `Found two different builds of ${libName} (${info.arch}):\n  ${existing.path}\n  ${file}\n` +
-          'Point at a directory that only contains the release you ship.'
-      )
+      throw differentBuildsError(existing, file)
     }
     if (!existing) {
       found.set(key, {arch: info.arch, buildId: info.buildId, libName, path: file})
     }
   }
 
-  // Build directories hold stripped copies next to the originals; only the libraries that are
-  // left without any symbols are worth reporting.
-  for (const [key, file] of stripped) {
-    if (!found.has(key)) {
-      onSkip(`Skipping ${file}: it is stripped and has no symbols.`)
+  // Build directories hold stripped copies next to the originals. One from another build means the
+  // symbols are not those of the library that ships.
+  for (const copy of stripped) {
+    const original = found.get(copy.key)
+    if (!original) {
+      onSkip(`Skipping ${copy.path}: it is stripped and has no symbols.`)
+    } else if (copy.buildId && copy.buildId !== original.buildId) {
+      throw differentBuildsError(original, copy.path)
     }
   }
 
   return [...found.values()]
 }
+
+// Crashes are matched on the arch and library name, so picking one would risk resolving them
+// against the wrong build.
+const differentBuildsError = (library: NativeSymbolFile, otherPath: string) =>
+  new InvalidConfigurationError(
+    `Found two different builds of ${library.libName} (${library.arch}):\n  ${library.path}\n  ${otherPath}\n` +
+      'Point at a directory that only contains the release you ship.'
+  )

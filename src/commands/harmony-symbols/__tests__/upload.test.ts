@@ -18,6 +18,7 @@ jest.mock('../../../helpers/utils', () => {
 })
 
 const ELF_ID = 'aa'.repeat(16)
+const SOURCEMAP = JSON.stringify({'entry|entry|1.0.0|src/main/ets/pages/Index.ts': {mappings: 'AAAA', version: 3}})
 
 const run = (dir: string, args: string[] = []) =>
   runCommand(UploadCommand, [
@@ -43,13 +44,13 @@ describe('harmony-symbols upload', () => {
       'cache/default/esmodule/release/obfuscation/nameCache.json': '{}',
       'cache/default/esmodule/release/sourceMaps.map': 'stale',
       'intermediates/cmake/default/obj/arm64-v8a/libentry.so': buildElf({buildId: ELF_ID, machine: MACHINE.arm64}),
-      'intermediates/loader_out/default/ets/sourceMaps.map': 'shipped',
+      'intermediates/loader_out/default/ets/sourceMaps.map': SOURCEMAP,
       'intermediates/stripped_native_libs/default/arm64-v8a/libentry.so': buildElf({
         buildId: ELF_ID,
         machine: MACHINE.arm64,
         symbols: false,
       }),
-      'outputs/default/mapping/sourceMaps.map': 'shipped',
+      'outputs/default/mapping/sourceMaps.map': SOURCEMAP,
     })
 
     const {code, stderr} = await run(dir)
@@ -79,7 +80,7 @@ describe('harmony-symbols upload', () => {
     const uploads = captureUploads()
     const dir = createFixture({
       'libentry.so': buildElf({buildId: ELF_ID, machine: MACHINE.arm64}),
-      'sourceMaps.map': '{}',
+      'sourceMaps.map': SOURCEMAP,
     })
 
     expect((await run(dir)).code).toBe(0)
@@ -97,6 +98,17 @@ describe('harmony-symbols upload', () => {
 
     expect(code).toBe(1)
     expect(stderr).toContain('Found 2 different sourceMaps.map files')
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['{}', 'contains no modules'],
+    ['not json', 'is not valid JSON'],
+  ])('refuses the sourcemap %p', async (content, message) => {
+    const {code, stderr} = await run(createFixture({'sourceMaps.map': content}))
+
+    expect(code).toBe(1)
+    expect(stderr).toContain(message)
     expect(upload).not.toHaveBeenCalled()
   })
 

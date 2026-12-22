@@ -116,7 +116,7 @@ export class UploadCommand extends Command {
         event: {
           ...event,
           type: 'jvm_mapping_file',
-          // The intake requires one of the two. The variant is not used to match crashes.
+          // The intake requires one of the two. Crashes are looked up without a variant, so its value does not matter.
           ...(buildId ? {build_id: buildId} : {variant: 'release'}),
         },
         files: {jvm_mapping_file: this.mapping},
@@ -148,6 +148,9 @@ export class UploadCommand extends Command {
   }
 
   private async resolveBuildId(): Promise<string | undefined> {
+    if (this.buildId && this.apk) {
+      throw new InvalidConfigurationError('Pass either --apk or --build-id, not both.')
+    }
     if (this.buildId) {
       return this.buildId
     }

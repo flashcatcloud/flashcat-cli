@@ -12,6 +12,19 @@ import {SymbolUpload, uploadSymbols} from '../../helpers/symbol-upload'
 // working against every deployed server version that already accepts uploads from the plugin.
 const ORIGIN = 'flashcat-hvigor-plugin'
 
+/** The intake accepts a sourcemap without modules and stores nothing, which would look like a successful upload. */
+const assertHasModules = (sourcemap: string) => {
+  let modules: unknown
+  try {
+    modules = JSON.parse(fs.readFileSync(sourcemap, 'utf8'))
+  } catch (error) {
+    throw new InvalidConfigurationError(`${sourcemap} is not valid JSON: ${error.message}`)
+  }
+  if (typeof modules !== 'object' || !modules || Object.keys(modules).length === 0) {
+    throw new InvalidConfigurationError(`${sourcemap} contains no modules.`)
+  }
+}
+
 export class UploadCommand extends Command {
   public static paths = [['harmony-symbols', 'upload']]
 
@@ -82,6 +95,7 @@ export class UploadCommand extends Command {
 
     const sourcemap = this.findBuildFile('sourceMaps.map')
     if (sourcemap) {
+      assertHasModules(sourcemap)
       const nameCache = this.findBuildFile('nameCache.json')
       uploads.push({
         event: {...event, type: 'harmony_sourcemap'},

@@ -119,11 +119,14 @@ describe('android-symbols upload', () => {
     expect(uploads[1].event.build_id).toBe(ELF_ID)
   })
 
-  test('refuses two different builds of the same library', async () => {
+  test.each([
+    ['unstripped', true],
+    ['stripped', false],
+  ])('refuses a different build of the same library that is %s', async (_, symbols) => {
     captureUploads()
     const dir = createFixture({
       'Debug/libfoo.so': buildElf({buildId: ELF_ID, machine: MACHINE.arm64}),
-      'Release/libfoo.so': buildElf({buildId: OTHER_ELF_ID, machine: MACHINE.arm64}),
+      'Release/libfoo.so': buildElf({buildId: OTHER_ELF_ID, machine: MACHINE.arm64, symbols}),
     })
 
     const {code, stderr} = await run(['--ndk', dir, '--build-id', APP_BUILD_ID])
@@ -138,6 +141,9 @@ describe('android-symbols upload', () => {
     const mapping = path.join(dir, 'mapping.txt')
 
     expect((await run(['--mapping', mapping])).stderr).toContain('Missing build ID')
+    expect((await run(['--mapping', mapping, '--apk', mapping, '--build-id', APP_BUILD_ID])).stderr).toContain(
+      'not both'
+    )
     expect((await run(['--build-id', APP_BUILD_ID])).stderr).toContain('Nothing to upload')
     expect((await run(['--mapping', `${mapping}.nope`, '--build-id', APP_BUILD_ID])).stderr).toContain('is not a file')
     expect((await run(['--mapping', mapping, '--apk', mapping])).stderr).toContain('as an APK or AAB')
