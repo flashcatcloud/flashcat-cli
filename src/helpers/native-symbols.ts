@@ -40,6 +40,10 @@ export const collectNativeSymbols = (basePath: string, onSkip: (message: string)
   const stripped = new Map<string, string>()
 
   for (const file of findFiles(basePath, '**/*.so')) {
+    if (!fs.existsSync(file)) {
+      onSkip(`Skipping ${file}: it is a broken symbolic link.`)
+      continue
+    }
     const info = readElfInfo(file)
     if (!info) {
       onSkip(`Skipping ${file}: not an ELF library.`)

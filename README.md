@@ -51,8 +51,8 @@ flashcat-cli android-symbols upload --mapping ./mapping.txt --ndk ./obj --apk ./
 - `--apk`：同一次构建产出的 APK 或 AAB，用于读取构建 ID；也可以用 `--build-id` 直接传入  
   The APK or AAB from the same build, to read the build ID from. Alternatively pass the ID with `--build-id`
 
-构建 ID 由 Flashcat Gradle 插件在打包时写入，每次构建都不同。未使用该插件打包的应用按服务名和版本号匹配，同一版本以最后一次上传为准。  
-The Flashcat Gradle plugin writes a new build ID into the app on every build. Apps built without the plugin are matched on service and version, and the latest upload for a version is used.
+构建 ID 由 Flashcat Gradle 插件在打包时写入，每次构建都不同。未使用该插件打包的应用按服务名和版本号匹配，因此每次发布都要使用不同的版本号。  
+The Flashcat Gradle plugin writes a new build ID into the app on every build. Apps built without the plugin are matched on service and version, so every build you release needs its own version.
 
 ### HarmonyOS 符号上传 | HarmonyOS Symbols Upload
 

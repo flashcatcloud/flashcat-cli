@@ -15,6 +15,8 @@ const ORIGIN = 'dd-sdk-android-gradle-plugin'
 // Written into the app by the Gradle plugin and reported by the SDK with every event.
 // APK: assets/datadog.buildId, AAB: <module>/assets/datadog.buildId
 const BUILD_ID_ENTRY = /^(?:[^/]+\/)?assets\/datadog\.buildId$/
+// APK: AndroidManifest.xml, AAB: <module>/manifest/AndroidManifest.xml
+const MANIFEST_ENTRY = /^(?:[^/]+\/manifest\/)?AndroidManifest\.xml$/
 
 export const readAppBuildId = async (appPath: string): Promise<string | undefined> => {
   let zip: JSZip
@@ -22,6 +24,10 @@ export const readAppBuildId = async (appPath: string): Promise<string | undefine
     zip = await JSZip.loadAsync(await fs.promises.readFile(appPath))
   } catch (error) {
     throw new InvalidConfigurationError(`Cannot read ${path.resolve(appPath)} as an APK or AAB: ${error.message}`)
+  }
+  if (zip.file(MANIFEST_ENTRY).length === 0) {
+    // Any other archive would look like an app without a build ID, and the upload would never match.
+    throw new InvalidConfigurationError(`${path.resolve(appPath)} is not an APK or AAB: it has no AndroidManifest.xml.`)
   }
   const content = await zip.file(BUILD_ID_ENTRY)[0]?.async('string')
 
@@ -43,7 +49,7 @@ export class UploadCommand extends Command {
       or pass the ID itself with --build-id. The ID changes on every build.
 
       If the APK or AAB was built without the plugin, crashes are matched on service and
-      version instead, and the latest upload for a version is the one that is used.
+      version instead, so every build you release needs its own version.
 
       For --ndk, pass the unstripped libraries, usually found under
       build/intermediates/cxx/<build type>/<hash>/obj.

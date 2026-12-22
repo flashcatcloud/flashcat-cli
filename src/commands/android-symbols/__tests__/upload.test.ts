@@ -20,7 +20,7 @@ jest.mock('../../../helpers/utils', () => {
   return {...actual, getRequestBuilder: jest.fn(actual.getRequestBuilder)}
 })
 
-const APP_BUILD_ID = '7f4e8128-13f7-4c19-b43a-9f8144d0e0b3'
+const APP_BUILD_ID = '11111111-2222-4333-8444-555555555555'
 const ELF_ID = 'aa'.repeat(20)
 const OTHER_ELF_ID = 'bb'.repeat(20)
 
@@ -43,12 +43,12 @@ describe('android-symbols upload', () => {
   })
 
   test.each([
-    ['app-release.apk', 'assets/datadog.buildId'],
-    ['app-release.aab', 'base/assets/datadog.buildId'],
-  ])('uploads the mapping file with the build ID read from %s', async (name, entry) => {
+    ['app-release.apk', 'assets/datadog.buildId', 'AndroidManifest.xml'],
+    ['app-release.aab', 'base/assets/datadog.buildId', 'base/manifest/AndroidManifest.xml'],
+  ])('uploads the mapping file with the build ID read from %s', async (name, entry, manifest) => {
     const uploads = captureUploads()
     const dir = createFixture({'mapping.txt': 'mapping'})
-    const app = await writeZip(dir, name, {[entry]: `${APP_BUILD_ID}\n`})
+    const app = await writeZip(dir, name, {[entry]: `${APP_BUILD_ID}\n`, [manifest]: ''})
 
     const {code} = await run(['--mapping', path.join(dir, 'mapping.txt'), '--apk', app])
 
@@ -80,6 +80,7 @@ describe('android-symbols upload', () => {
       'stripped/arm64-v8a/libfoo.so': buildElf({buildId: ELF_ID, machine: MACHINE.arm64, symbols: false}),
       'stripped/arm64-v8a/libvendor.so': buildElf({buildId: ELF_ID, machine: MACHINE.arm64, symbols: false}),
     })
+    fs.symlinkSync('/does/not/exist', path.join(dir, 'libbroken.so'))
 
     const {code, stderr} = await run(['--ndk', dir, '--build-id', APP_BUILD_ID])
 
@@ -90,6 +91,7 @@ describe('android-symbols upload', () => {
     ])
     expect(Object.keys(uploads[0].files)).toEqual(['ndk_symbol_file'])
     expect(stderr).toContain('libvendor.so: it is stripped')
+    expect(stderr).toContain('libbroken.so: it is a broken symbolic link')
     expect(stderr).not.toContain('libfoo.so')
   })
 
@@ -139,6 +141,8 @@ describe('android-symbols upload', () => {
     expect((await run(['--build-id', APP_BUILD_ID])).stderr).toContain('Nothing to upload')
     expect((await run(['--mapping', `${mapping}.nope`, '--build-id', APP_BUILD_ID])).stderr).toContain('is not a file')
     expect((await run(['--mapping', mapping, '--apk', mapping])).stderr).toContain('as an APK or AAB')
+    const archive = await writeZip(dir, 'artifacts.zip', {'app-release.apk': ''})
+    expect((await run(['--mapping', mapping, '--apk', archive])).stderr).toContain('is not an APK or AAB')
     expect(upload).not.toHaveBeenCalled()
   })
 
