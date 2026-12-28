@@ -66,6 +66,24 @@ flashcat-cli harmony-symbols upload ./entry/build/default --service <service> --
 目录可以是模块的构建目录，也可以是存放 `sourceMaps.map`、`nameCache.json`（混淆构建）和未剥离符号的 `.so` 的任意目录。  
 The directory is a module's build directory, or any directory holding its `sourceMaps.map`, `nameCache.json` (obfuscated builds) and unstripped `.so` files.
 
+### 小程序回放标记 | Miniprogram Session Replay Mark
+
+对小程序构建产物目录（包含 `miniprogram_npm`，自动跳过 `node_modules`）中的 `.wxml` 注入会话重放标记。请在构建输出目录或 CI 副本上运行，不要直接修改源码目录。  
+Injects Session Replay attributes into `.wxml` files under a compiled miniprogram output directory (including `miniprogram_npm`, skipping `node_modules`). Run on build output or a CI copy rather than your source tree.
+
+```bash
+flashcat-cli miniprogram mark ./dist/build/mp-weixin
+```
+
+- `--pages`（可重复 | repeatable）：仅标记指定页面或目录前缀  
+  Only mark matching page or directory prefixes
+- `--exclude`（可重复 | repeatable）：排除指定页面或目录前缀  
+  Exclude matching page or directory prefixes
+- `--dry-run`：仅预览将要标记的文件数，不改写磁盘文件  
+  Preview how many files would be marked without writing changes
+- `--quiet`：静默输出  
+  Suppress summary output
+
 ### 私有化部署 | Self-hosted Deployments
 
 设置 `FLASHCAT_SOURCEMAP_INTAKE_URL` 为上传地址（协议 + 域名，不带路径），对所有上传命令生效。  
