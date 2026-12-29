@@ -315,6 +315,7 @@ export function markWxml(source: string, fileKey: string): string {
   let i = 0
   let counter = 0
   let depth = 0
+  let coverViewDepth = 0
   const scrollStack: string[] = []
   while (i < source.length) {
     const lt = source.indexOf('<', i)
@@ -355,6 +356,9 @@ export function markWxml(source: string, fileKey: string): string {
       if (closeTag === 'scroll-view' && scrollStack.length > 0) {
         scrollStack.pop()
       }
+      if (closeTag === 'cover-view' && coverViewDepth > 0) {
+        coverViewDepth--
+      }
       out += closeMatch[0]
       i = lt + closeMatch[0].length
       continue
@@ -373,10 +377,10 @@ export function markWxml(source: string, fileKey: string): string {
     let attributes = source.slice(lt + nameMatch[0].length, selfClosing ? end - 2 : end - 1)
     if (tag === 'template' && !selfClosing) {
       depth++
-    } else if (tag === 'block' && !selfClosing && attributes.trim() === '') {
+    } else if (tag === 'block' && !selfClosing && coverViewDepth === 0 && attributes.trim() === '') {
       // Taro renders text nodes via `<template name="tmpl_0_9"><block>{{i.v}}</block></template>`.
-      // Promote unattributed text-only `<block>` wrappers to marked `<text>` so selector queries
-      // can read text content and bounding boxes.
+      // Promote unattributed text-only `<block>` wrappers to marked `<text>` (outside `<cover-view>`)
+      // so selector queries can read text content and bounding boxes.
       const extracted = extractTextOnly(source, end, 'block')
       if (extracted !== null) {
         const textAttr = formatTextAttribute(extracted.text)
@@ -384,7 +388,8 @@ export function markWxml(source: string, fileKey: string): string {
           const textFci = `${prefix}-${counter++}`
           const closeEnd = source.indexOf('>', extracted.closeIndex)
           if (closeEnd !== -1) {
-            out += `<text class="${MARK_CLASS}" data-fci="${textFci}"${textAttr}>${extracted.text}</text>`
+            const blockContent = normalizeSlotText(extracted.text)
+            out += `<text class="${MARK_CLASS}" data-fci="${textFci}"${textAttr}>${blockContent}</text>`
             i = closeEnd + 1
             continue
           }
@@ -405,6 +410,9 @@ export function markWxml(source: string, fileKey: string): string {
         if (!selfClosing) {
           scrollStack.push(fci)
         }
+      }
+      if (tag === 'cover-view' && !selfClosing) {
+        coverViewDepth++
       }
       if (depth === 0 && !/\bcapture-(?:bind|catch|mut-bind):?tap\b/.test(attributes)) {
         attributes += ' capture-bind:tap="__fcReplayTap"'
@@ -456,13 +464,13 @@ function normalizePath(value: string): string {
 }
 
 function matchesPattern(filePath: string, pattern: string): boolean {
-  const normalized = normalizePath(pattern).replace(/\.wxml$/i, '')
+  const normalized = normalizePath(pattern).replace(/\.wxml$/i, '').replace(/\/+$/, '')
   if (!normalized) {
     return false
   }
   const withoutExt = filePath.replace(/\.wxml$/i, '')
 
-  return withoutExt === normalized || withoutExt.startsWith(`${normalized}/`) || filePath.startsWith(normalized)
+  return withoutExt === normalized || withoutExt.startsWith(`${normalized}/`)
 }
 
 export function shouldMarkWxml(relativePath: string, options: WxmlFilterOptions = {}): boolean {

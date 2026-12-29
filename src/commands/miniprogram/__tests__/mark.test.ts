@@ -87,6 +87,7 @@ describe('MarkMiniprogramCommand', () => {
   test('respects --pages, --exclude, --dry-run, and --quiet', async () => {
     const dir = createTempProject({
       'pages/home/index.wxml': '<view>Home</view>',
+      'pages/homepage/index.wxml': '<view>Homepage</view>',
       'pages/about/index.wxml': '<view>About</view>',
       'pages/home/skip.wxml': '<view>Skip</view>',
     })
@@ -119,6 +120,7 @@ describe('MarkMiniprogramCommand', () => {
     expect(quiet.code).toBe(0)
     expect(quiet.stdout).toBe('')
     expect(fs.readFileSync(path.join(dir, 'pages/home/index.wxml'), 'utf8')).toContain('data-fci=')
+    expect(fs.readFileSync(path.join(dir, 'pages/homepage/index.wxml'), 'utf8')).not.toContain('data-fci=')
     expect(fs.readFileSync(path.join(dir, 'pages/about/index.wxml'), 'utf8')).not.toContain('data-fci=')
     expect(fs.readFileSync(path.join(dir, 'pages/home/skip.wxml'), 'utf8')).not.toContain('data-fci=')
   })
@@ -162,12 +164,15 @@ describe('MarkMiniprogramCommand', () => {
 
   test('markWxml promotes unattributed text-only <block> (Taro text template) to marked <text>', () => {
     const input =
-      '<template name="tmpl_0_9"><block>{{i.v}}</block></template><block wx:if="{{ok}}"><view>Hi</view></block>'
+      '<template name="tmpl_0_9"><block>{{i.v}}</block></template><block wx:if="{{ok}}"><view>Hi</view></block><cover-view><block>Overlay</block></cover-view><view><block>\n  Trimmed\n</block></view>'
     const marked = markWxml(input, 'base.wxml')
     expect(marked).toMatch(
       /<template name="tmpl_0_9"><text class="fc-r" data-fci="[0-9a-f]+-0" data-fct="\{\{i\.v\}\}">\{\{i\.v\}\}<\/text><\/template>/
     )
     expect(marked).toContain('<block wx:if="{{ok}}">')
+    expect(marked).toContain('<cover-view class="fc-r"')
+    expect(marked).not.toContain('<cover-view><text')
+    expect(marked).toMatch(/<text class="fc-r" data-fci="[0-9a-f]+-\d+" data-fct="Trimmed">/)
     expect(markWxml(marked, 'base.wxml')).toBe(marked)
   })
 })
