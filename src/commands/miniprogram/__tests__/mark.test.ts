@@ -159,4 +159,15 @@ describe('MarkMiniprogramCommand', () => {
     expect(marked).toContain('data-fcp=')
     expect(marked).toContain('data-fct="{{ok ? \'a\' : \'b\'}}"')
   })
+
+  test('markWxml promotes unattributed text-only <block> (Taro text template) to marked <text>', () => {
+    const input =
+      '<template name="tmpl_0_9"><block>{{i.v}}</block></template><block wx:if="{{ok}}"><view>Hi</view></block>'
+    const marked = markWxml(input, 'base.wxml')
+    expect(marked).toMatch(
+      /<template name="tmpl_0_9"><text class="fc-r" data-fci="[0-9a-f]+-0" data-fct="\{\{i\.v\}\}">\{\{i\.v\}\}<\/text><\/template>/
+    )
+    expect(marked).toContain('<block wx:if="{{ok}}">')
+    expect(markWxml(marked, 'base.wxml')).toBe(marked)
+  })
 })
