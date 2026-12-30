@@ -25,6 +25,7 @@ const NAMED = new Set([
 // (e.g. `cover-view` forbids nested `<text>` children).
 const BUILTIN_HYPHENATED = new Set([
   'scroll-view',
+  'swiper-item',
   'cover-view',
   'cover-image',
   'rich-text',
@@ -81,6 +82,7 @@ function isCustomComponent(tag: string): boolean {
 
 function mustacheEnd(source: string, start: number): number {
   let quote: string | null = null
+  let braceDepth = 0
   for (let i = start + 2; i < source.length; i++) {
     const c = source[i]
     if (quote) {
@@ -91,8 +93,14 @@ function mustacheEnd(source: string, start: number): number {
       }
     } else if (c === '"' || c === "'") {
       quote = c
-    } else if (c === '}' && source[i + 1] === '}') {
-      return i + 2
+    } else if (c === '{') {
+      braceDepth++
+    } else if (c === '}') {
+      if (braceDepth > 0) {
+        braceDepth--
+      } else if (source[i + 1] === '}') {
+        return i + 2
+      }
     }
   }
 
@@ -271,7 +279,7 @@ function doubleToSingleStrings(expr: string): string | null {
 }
 
 function formatTextAttribute(rawText: string): string {
-  const text = rawText.replace(/\s+/g, ' ').trim()
+  const text = normalizeSlotText(rawText)
   if (!text) {
     return ''
   }
@@ -307,7 +315,7 @@ function formatTextAttribute(rawText: string): string {
 }
 
 export function markWxml(source: string, fileKey: string): string {
-  if (source.includes('data-fci=')) {
+  if (source.replace(/<!--[\s\S]*?-->/g, '').includes('data-fci=')) {
     return source
   }
   const prefix = crypto.createHash('sha1').update(fileKey).digest('hex').slice(0, 6)
@@ -423,7 +431,7 @@ export function markWxml(source: string, fileKey: string): string {
         if (extracted !== null) {
           const textAttr = formatTextAttribute(extracted.text)
           if (textAttr !== '') {
-            if (isCustomComponent(tag)) {
+            if (isCustomComponent(tag) && coverViewDepth === 0) {
               const textFci = `${prefix}-${counter++}`
               const slotContent = normalizeSlotText(extracted.text)
               wrappedSlotText = {
@@ -492,26 +500,42 @@ export function shouldMarkWxml(relativePath: string, options: WxmlFilterOptions 
   return pages.some((pattern) => matchesPattern(filePath, pattern))
 }
 
+const PROJECT_MARKER_MODULE = '@flashcatcloud/miniprogram-session-replay/bin/markWxml'
+
 /**
- * Prefers the target project's installed `@flashcatcloud/miniprogram-session-replay` marker
- * so upgrades to the SDK take effect without requiring a CLI upgrade; falls back to the
- * built-in marker when running in a standalone CI stage without `node_modules`.
+ * Uses the built-in marker by default so inspecting or marking untrusted directories never
+ * executes third-party code. When `useProjectSdk` is explicitly opted in, resolves the target
+ * project's installed `@flashcatcloud/miniprogram-session-replay` marker and falls back to the
+ * built-in marker only if that package is not installed; load/export errors fail loudly.
  */
-export function resolveMarkWxml(targetDir: string): {markWxml: MarkWxmlFn; source: 'project-sdk' | 'builtin'} {
+export function resolveMarkWxml(
+  targetDir: string,
+  options: {useProjectSdk?: boolean} = {}
+): {markWxml: MarkWxmlFn; source: 'project-sdk' | 'builtin'} {
+  if (!options.useProjectSdk) {
+    return {markWxml, source: 'builtin'}
+  }
   const roots = [path.resolve(targetDir), process.cwd()]
   for (const root of roots) {
+    const anchor = fs.existsSync(path.join(root, 'package.json'))
+      ? path.join(root, 'package.json')
+      : path.join(root, '_flashcat_resolve_.js')
+    const req = createRequire(anchor)
+    let resolvedPath: string
     try {
-      const anchor = fs.existsSync(path.join(root, 'package.json'))
-        ? path.join(root, 'package.json')
-        : path.join(root, '_flashcat_resolve_.js')
-      const req = createRequire(anchor)
-      const mod = req('@flashcatcloud/miniprogram-session-replay/bin/markWxml') as {markWxml?: unknown}
-      if (typeof mod?.markWxml === 'function') {
-        return {markWxml: mod.markWxml as MarkWxmlFn, source: 'project-sdk'}
+      resolvedPath = req.resolve(PROJECT_MARKER_MODULE)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'MODULE_NOT_FOUND') {
+        continue
       }
-    } catch {
-      // Project does not have the replay package locally installed; try next search root.
+      throw error
     }
+    const mod = req(resolvedPath) as {markWxml?: unknown}
+    if (typeof mod?.markWxml !== 'function') {
+      throw new Error(`Invalid export from ${resolvedPath}: expected a markWxml function`)
+    }
+
+    return {markWxml: mod.markWxml as MarkWxmlFn, source: 'project-sdk'}
   }
 
   return {markWxml, source: 'builtin'}

@@ -71,6 +71,9 @@ The directory is a module's build directory, or any directory holding its `sourc
 对小程序构建产物目录（包含 `miniprogram_npm`，自动跳过 `node_modules`）中的 `.wxml` 注入会话重放标记。请在构建输出目录或 CI 副本上运行，不要直接修改源码目录。  
 Injects Session Replay attributes into `.wxml` files under a compiled miniprogram output directory (including `miniprogram_npm`, skipping `node_modules`). Run on build output or a CI copy rather than your source tree.
 
+> 配套 SDK 版本要求：`@flashcatcloud/miniprogram-session-replay >= 0.3.1` 与同版本 `@flashcatcloud/miniprogram-rum >= 0.3.1`。请在 `app.js` / `app.ts` 顶部**先调用 `flashcatRum.init(...)`、再调用 `sessionReplay.init(...)`**，且两者均需早于任何 `Page()` / `Component()` 注册。  
+> SDK requirements: `@flashcatcloud/miniprogram-session-replay >= 0.3.1` with matching `@flashcatcloud/miniprogram-rum >= 0.3.1`. Call `flashcatRum.init(...)` before `sessionReplay.init(...)` at app entry, and ensure both run before any `Page()` or `Component()` registration.
+
 ```bash
 flashcat-cli miniprogram mark ./dist/build/mp-weixin
 ```
@@ -79,6 +82,8 @@ flashcat-cli miniprogram mark ./dist/build/mp-weixin
   Only mark matching page or directory prefixes
 - `--exclude`（可重复 | repeatable）：排除指定页面或目录前缀  
   Exclude matching page or directory prefixes
+- `--use-project-sdk`：显式从可信目标目录加载本地安装的 `@flashcatcloud/miniprogram-session-replay` 标记器（默认使用内置标记器，避免执行外部目录代码）  
+  Explicitly load the locally installed `@flashcatcloud/miniprogram-session-replay` marker from a trusted project directory (defaults to the built-in marker)
 - `--dry-run`：仅预览将要标记的文件数，不改写磁盘文件  
   Preview how many files would be marked without writing changes
 - `--quiet`：静默输出  

@@ -30,6 +30,7 @@ export class MarkMiniprogramCommand extends Command {
   private exclude = Option.Array('--exclude')
   private dryRun = Option.Boolean('--dry-run', false)
   private quiet = Option.Boolean('--quiet', false)
+  private useProjectSdk = Option.Boolean('--use-project-sdk', false)
 
   public async execute() {
     const rootDir = path.resolve(this.directory)
@@ -44,7 +45,15 @@ export class MarkMiniprogramCommand extends Command {
       return 1
     }
 
-    const {markWxml} = resolveMarkWxml(rootDir)
+    let markWxml: (source: string, fileKey: string) => string
+    try {
+      ;({markWxml} = resolveMarkWxml(rootDir, {useProjectSdk: this.useProjectSdk}))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.context.stderr.write(`Failed to load project SDK marker: ${message}\n`)
+
+      return 1
+    }
     const filterOptions = {pages: this.pages, exclude: this.exclude}
     let marked = 0
     let scanned = 0
