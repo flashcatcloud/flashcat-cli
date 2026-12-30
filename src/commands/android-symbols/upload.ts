@@ -48,6 +48,11 @@ export class UploadCommand extends Command {
       Pass the APK or AAB from the same build with --apk and the command reads the ID from it,
       or pass the ID itself with --build-id. The ID changes on every build.
 
+      Both are optional when only --ndk is passed, for example to upload the symbols of a native
+      library that ships inside other apps. Crashes are then matched on the ELF build ID of each
+      library, which needs an Android SDK and a server that support it. Upload to the account
+      that receives the crashes: symbols are not shared between accounts.
+
       If the APK or AAB was built without the plugin, crashes are matched on service and
       version instead, so every build you release needs its own version.
 
@@ -64,6 +69,10 @@ export class UploadCommand extends Command {
       [
         'Upload a mapping file and NDK symbols',
         'flashcat-cli android-symbols upload --mapping ./mapping.txt --ndk ./obj --apk ./app-release.apk --service com.example.app --release-version 1.2.3',
+      ],
+      [
+        'Upload the symbols of a native library, without the app',
+        'flashcat-cli android-symbols upload --ndk ./obj --service my-library --release-version 1.2.3',
       ],
     ],
   })
@@ -102,6 +111,10 @@ export class UploadCommand extends Command {
     if (!this.releaseVersion) {
       throw new InvalidConfigurationError('Missing --release-version')
     }
+    if ([this.mapping, this.ndk, this.apk, this.buildId].includes('')) {
+      // An unset variable in a script must not pass for leaving the option out.
+      throw new InvalidConfigurationError('--mapping, --ndk, --apk and --build-id cannot be empty.')
+    }
     if (!this.mapping && !this.ndk) {
       throw new InvalidConfigurationError('Nothing to upload: pass --mapping, --ndk or both.')
     }
@@ -133,8 +146,8 @@ export class UploadCommand extends Command {
           event: {
             ...event,
             arch: library.arch,
-            // Required by the intake. An app without a build ID is looked up by service and
-            // version, so the library's own ID only has to fill the field.
+            // Required by the intake, which reads the ELF build ID from the library itself. Without
+            // an app build ID nothing is looked up by this value, so it only has to fill the field.
             build_id: buildId ?? library.buildId,
             type: 'ndk_symbol_file',
           },
@@ -155,10 +168,18 @@ export class UploadCommand extends Command {
       return this.buildId
     }
     if (!this.apk) {
-      // Uploading without it would succeed and then never match a crash from an app that has one.
-      throw new InvalidConfigurationError(
-        'Missing build ID: pass --apk with the APK or AAB from the same build, or --build-id.'
+      if (this.mapping) {
+        // Uploading without it would succeed and then never match a crash from an app that has one.
+        throw new InvalidConfigurationError(
+          'Missing build ID: --mapping needs --apk with the APK or AAB from the same build, or --build-id.'
+        )
+      }
+      this.context.stderr.write(
+        'No --apk or --build-id: crashes will be matched on the ELF build ID of each library. ' +
+          'This needs an Android SDK and a server that support it. With older versions, pass --apk or --build-id.\n'
       )
+
+      return undefined
     }
 
     assertFile(this.apk)

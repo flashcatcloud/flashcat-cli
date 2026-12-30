@@ -16,6 +16,11 @@
 
 ---
 
+## v0.7.0
+
+- ✨ `android-symbols upload` no longer needs `--apk` or `--build-id` when only `--ndk` is passed, so developers of a native library can upload its symbols without the app. Crashes are matched on the ELF build ID of each `.so`, which needs an Android SDK and a server that support it; with older versions, keep passing `--apk` or `--build-id`. Upload to the account that receives the crashes
+- 🐛 `android-symbols upload` now fails when `--mapping`, `--ndk`, `--apk` or `--build-id` is empty, e.g. from an unset CI variable. An empty `--mapping` or `--ndk` used to be skipped silently
+
 ## v0.6.0
 
 - ✨ New `android-symbols upload` command: uploads ProGuard/R8 mapping files and NDK symbols without running Gradle, so the upload can run on a different machine from the one that built the app. The build ID is read from the APK or AAB of the same build (`--apk`), or passed with `--build-id`
