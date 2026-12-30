@@ -162,8 +162,6 @@ describe('android-symbols upload', () => {
 
     expect((await run(['--mapping', mapping])).stderr).toContain('Missing build ID')
     expect((await run(['--mapping', mapping, '--ndk', dir])).stderr).toContain('Missing build ID')
-    expect((await run(['--ndk', dir, '--apk', ''])).stderr).toContain('cannot be empty')
-    expect((await run(['--ndk', dir, '--build-id', ''])).stderr).toContain('cannot be empty')
     expect((await run(['--mapping', mapping, '--apk', mapping, '--build-id', APP_BUILD_ID])).stderr).toContain(
       'not both'
     )
@@ -172,6 +170,19 @@ describe('android-symbols upload', () => {
     expect((await run(['--mapping', mapping, '--apk', mapping])).stderr).toContain('as an APK or AAB')
     const archive = await writeZip(dir, 'artifacts.zip', {'app-release.apk': ''})
     expect((await run(['--mapping', mapping, '--apk', archive])).stderr).toContain('is not an APK or AAB')
+    expect(upload).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['--apk', ['--ndk', 'obj']],
+    ['--build-id', ['--ndk', 'obj']],
+    ['--mapping', ['--ndk', 'obj']],
+    ['--ndk', ['--mapping', 'mapping.txt', '--build-id', APP_BUILD_ID]],
+  ])('refuses an empty %s', async (option, others) => {
+    const {code, stderr} = await run([...others, option, ''])
+
+    expect(code).toBe(1)
+    expect(stderr).toContain('cannot be empty')
     expect(upload).not.toHaveBeenCalled()
   })
 

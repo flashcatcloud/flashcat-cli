@@ -50,7 +50,8 @@ export class UploadCommand extends Command {
 
       Both are optional when only --ndk is passed, for example to upload the symbols of a native
       library that ships inside other apps. Crashes are then matched on the ELF build ID of each
-      library, which needs an Android SDK and a server that support it.
+      library, which needs an Android SDK and a server that support it. Upload to the account
+      that receives the crashes: symbols are not shared between accounts.
 
       If the APK or AAB was built without the plugin, crashes are matched on service and
       version instead, so every build you release needs its own version.
@@ -110,6 +111,10 @@ export class UploadCommand extends Command {
     if (!this.releaseVersion) {
       throw new InvalidConfigurationError('Missing --release-version')
     }
+    if ([this.mapping, this.ndk, this.apk, this.buildId].includes('')) {
+      // An unset variable in a script must not pass for leaving the option out.
+      throw new InvalidConfigurationError('--mapping, --ndk, --apk and --build-id cannot be empty.')
+    }
     if (!this.mapping && !this.ndk) {
       throw new InvalidConfigurationError('Nothing to upload: pass --mapping, --ndk or both.')
     }
@@ -156,10 +161,6 @@ export class UploadCommand extends Command {
   }
 
   private async resolveBuildId(): Promise<string | undefined> {
-    if (this.apk === '' || this.buildId === '') {
-      // An unset variable in a script must not pass for leaving the option out.
-      throw new InvalidConfigurationError('--apk and --build-id cannot be empty.')
-    }
     if (this.buildId && this.apk) {
       throw new InvalidConfigurationError('Pass either --apk or --build-id, not both.')
     }

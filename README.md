@@ -51,8 +51,8 @@ flashcat-cli android-symbols upload --mapping ./mapping.txt --ndk ./obj --apk ./
 - `--apk`：同一次构建产出的 APK 或 AAB，用于读取构建 ID；也可以用 `--build-id` 直接传入  
   The APK or AAB from the same build, to read the build ID from. Alternatively pass the ID with `--build-id`
 
-只上传 `--ndk` 时，`--apk` 和 `--build-id` 都可以省略，适合拿不到 APK 的原生库开发者。崩溃会按每个 `.so` 自身的 ELF Build ID 匹配，需要 Android SDK 和服务端支持；旧版本仍需传入 `--apk` 或 `--build-id`。  
-When you only pass `--ndk`, both `--apk` and `--build-id` can be omitted, which suits native library developers who don't have the APK. Crashes are matched on the ELF build ID of each `.so`, which needs an Android SDK and a server that support it. With older versions, pass `--apk` or `--build-id`.
+只上传 `--ndk` 时，`--apk` 和 `--build-id` 都可以省略，适合拿不到 APK 的原生库开发者。崩溃会按每个 `.so` 自身的 ELF Build ID 匹配，需要 Android SDK 和服务端支持；旧版本仍需传入 `--apk` 或 `--build-id`。符号表不跨账号共享，请上传到接收崩溃数据的账号。  
+When you only pass `--ndk`, both `--apk` and `--build-id` can be omitted, which suits native library developers who don't have the APK. Crashes are matched on the ELF build ID of each `.so`, which needs an Android SDK and a server that support it. With older versions, pass `--apk` or `--build-id`. Symbols are not shared between accounts, so upload them to the account that receives the crashes.
 
 ```bash
 flashcat-cli android-symbols upload --ndk ./obj --service <service> --release-version <version>
