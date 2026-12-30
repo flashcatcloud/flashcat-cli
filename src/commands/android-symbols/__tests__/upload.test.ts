@@ -119,6 +119,23 @@ describe('android-symbols upload', () => {
     expect(uploads[1].event.build_id).toBe(ELF_ID)
   })
 
+  test('uploads libraries with their own ELF build ID when there is no app', async () => {
+    const uploads = captureUploads()
+    const dir = createFixture({
+      'arm64-v8a/libfoo.so': buildElf({buildId: ELF_ID, machine: MACHINE.arm64}),
+      'armeabi-v7a/libfoo.so': buildElf({buildId: OTHER_ELF_ID, is64: false, machine: MACHINE.arm}),
+    })
+
+    const {code, stderr} = await run(['--ndk', dir])
+
+    expect(code).toBe(0)
+    expect(stderr).toContain('matched on the ELF build ID')
+    expect(uploads.map(({event}) => [event.type, event.arch, event.build_id]).sort()).toEqual([
+      ['ndk_symbol_file', 'arm', OTHER_ELF_ID],
+      ['ndk_symbol_file', 'arm64', ELF_ID],
+    ])
+  })
+
   test.each([
     ['unstripped', true],
     ['stripped', false],
@@ -137,10 +154,16 @@ describe('android-symbols upload', () => {
   })
 
   test('requires a build ID source, something to upload, and readable files', async () => {
-    const dir = createFixture({'mapping.txt': 'mapping'})
+    const dir = createFixture({
+      'libfoo.so': buildElf({buildId: ELF_ID, machine: MACHINE.arm64}),
+      'mapping.txt': 'mapping',
+    })
     const mapping = path.join(dir, 'mapping.txt')
 
     expect((await run(['--mapping', mapping])).stderr).toContain('Missing build ID')
+    expect((await run(['--mapping', mapping, '--ndk', dir])).stderr).toContain('Missing build ID')
+    expect((await run(['--ndk', dir, '--apk', ''])).stderr).toContain('cannot be empty')
+    expect((await run(['--ndk', dir, '--build-id', ''])).stderr).toContain('cannot be empty')
     expect((await run(['--mapping', mapping, '--apk', mapping, '--build-id', APP_BUILD_ID])).stderr).toContain(
       'not both'
     )

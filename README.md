@@ -51,6 +51,13 @@ flashcat-cli android-symbols upload --mapping ./mapping.txt --ndk ./obj --apk ./
 - `--apk`：同一次构建产出的 APK 或 AAB，用于读取构建 ID；也可以用 `--build-id` 直接传入  
   The APK or AAB from the same build, to read the build ID from. Alternatively pass the ID with `--build-id`
 
+只上传 `--ndk` 时，`--apk` 和 `--build-id` 都可以省略，适合拿不到 APK 的原生库开发者。崩溃会按每个 `.so` 自身的 ELF Build ID 匹配，需要 Android SDK 和服务端支持；旧版本仍需传入 `--apk` 或 `--build-id`。  
+When you only pass `--ndk`, both `--apk` and `--build-id` can be omitted, which suits native library developers who don't have the APK. Crashes are matched on the ELF build ID of each `.so`, which needs an Android SDK and a server that support it. With older versions, pass `--apk` or `--build-id`.
+
+```bash
+flashcat-cli android-symbols upload --ndk ./obj --service <service> --release-version <version>
+```
+
 构建 ID 由 Flashcat Gradle 插件在打包时写入，每次构建都不同。未使用该插件打包的应用按服务名和版本号匹配，因此每次发布都要使用不同的版本号。  
 The Flashcat Gradle plugin writes a new build ID into the app on every build. Apps built without the plugin are matched on service and version, so every build you release needs its own version.
 
